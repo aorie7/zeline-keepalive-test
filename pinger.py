@@ -10,7 +10,8 @@ Strategy (from https://instabox.sh/docs/machines/auto-pause.md):
     counter resets, new run starts at 120 min. So we pre-empt the max-run wall by
     cycling suspend+resume before it is reached.
   - if the machine already paused on max-run, wait for cooldownUntil, then resume.
-Exit: 0 ok/noop, 10 = pre-empt cycle done, 20 = waiting cooldown, 30 = error.
+Exit: 0 ok/noop/pre-empt done, 20 = waiting cooldown, 30 = error.
+(A successful pre-empt is a normal outcome, so it exits 0 and the run stays green.)
 """
 import datetime
 import json
@@ -97,7 +98,8 @@ def main():
                     break
             st3, p3 = api("POST", "/v1/machines/%s/resume" % MID, {}, idem="preempt-r-%d" % now)
             print("resume -> %s %s" % (st3, p3.get("code") or ""))
-            return 10 if st3 in (200, 202, 204) else 30
+            print("pre-empt done, run counter reset")
+            return 0 if st3 in (200, 202, 204) else 30
         # normal tick: an exec counts as use and keeps the run growing toward 480 min.
         st4, p4 = api("POST", "/v1/machines/%s/exec" % MID, {"cmd": "true", "timeoutSeconds": 20})
         print("exec -> %s %s" % (st4, p4.get("code") or ""))
